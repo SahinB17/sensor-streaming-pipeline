@@ -2,7 +2,6 @@ import os
 
 
 WINDOWS = {0: (30, 10), 1: (60, 30), 2: (120, 60)}
-PARTITIONS = 3
 
 
 def window_settings():
