@@ -1,0 +1,86 @@
+x-pipeline: &pipeline
+  image: practicum2-pipeline:local
+  build: .
+  environment:
+    KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    PGHOST: postgres
+    POSTGRES_DB: ${POSTGRES_DB:-sensors}
+    POSTGRES_USER: ${POSTGRES_USER:?Create a local .env file}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local database password}
+    STUDENT_ID: ${STUDENT_ID:-}
+    STUDENT_MOD: ${STUDENT_MOD:-0}
+  volumes:
+    - ./data:/app/data
+
+services:
+  kafka:
+    image: apache/kafka:4.0.0
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  topic-init:
+    image: apache/kafka:4.0.0
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    command: ["--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "sensor-events", "--partitions", "3", "--replication-factor", "1"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sensors}
+      POSTGRES_USER: ${POSTGRES_USER:?Create a local .env file}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local database password}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  consumer:
+    <<: *pipeline
+    command: ["python", "-m", "pipeline.consumer"]
+    restart: unless-stopped
+    depends_on:
+      topic-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time; assert time.time() - os.stat('/tmp/pipeline-consumer-heartbeat').st_mtime < 15"]
+      interval: 5s
+      timeout: 3s
+      retries: 8
+
+  producer:
+    <<: *pipeline
+    command: ["python", "-m", "pipeline.producer"]
+    depends_on:
+      consumer:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  kafka-data:
