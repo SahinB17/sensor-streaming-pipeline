@@ -1,6 +1,6 @@
 # Sensor hadisələrinin axın emalı
 
-**Tələbə** [tam ad] · **ID** [tələbə ID-si]
+**Tələbə** [tam ad] · **ID** M2026200725
 
 Python simulyatoru altı temperatur sensorunun oxunuşlarını yaradır, JSONL faylına yazır və Apache Kafka-ya göndərir. Consumer hadisələri yoxlayır, sensor üzrə zaman pəncərələrinə ayırır və PostgreSQL-də saxlayır.
 
@@ -16,7 +16,7 @@ flowchart LR
 
 ## İşə salmaq
 
-Docker və Docker Compose tələb olunur. `.env.example` faylını `.env` adı ilə kopyala. `POSTGRES_USER`, öz lokal `POSTGRES_PASSWORD` dəyərini və `STUDENT_ID` sahəsini yaz. `.env` Git tərəfindən izlənmir. ID sahəsi boş olanda demo `STUDENT_MOD` dəyərindən istifadə edir.
+Docker və Docker Compose tələb olunur. `.env.example` faylını `.env` adı ilə kopyala. `POSTGRES_USER`, öz lokal `POSTGRES_PASSWORD` dəyərini və `STUDENT_ID` sahəsini yaz. ID-ni `M` prefiksi ilə birlikdə daxil edə bilərsən. `.env` Git tərəfindən izlənmir. ID sahəsi boş olanda demo `STUDENT_MOD` dəyərindən istifadə edir.
 
 ```sh
 docker compose up
@@ -61,6 +61,8 @@ docker compose run --rm --no-deps producer python -m pipeline.producer --replay-
 | 1 | 60 s | 30 s |
 | 2 | 120 s | 60 s |
 
+Bu layihədə ID-nin ədədi hissəsi `2026200725` üçün qalıq 2-dir. Pəncərə 120 saniyə, gecikmə həddi 60 saniyədir.
+
 DB ilk istifadədə seçilmiş ayarları saxlayır. Ayarları dəyişdirmək üçün yeni Compose layihə adı seç, məsələn `docker compose -p sensor-final up`. Bu yeni volume-lar yaradır. Replay faylları layihələr arasında eyni `data/` qovluğuna bağlanır, buna görə paralel təcrübələrdə ayrıca `--file` yolları istifadə et.
 
 | Cədvəl | Məzmun |
@@ -103,3 +105,5 @@ docker compose -p p2bench run --rm --no-deps producer python -m pipeline.verify 
 Təmiz Compose layihəsində sürət limiti söndürülür. Bütün mesajlar emal ediləndən sonra verifier ilk və son DB emal qeydlərinin arasındakı müddəti ölçür və bu müddətə düşən hadisə sayını göstərir. Ölçü consumer-in DB üzərindən müşahidə olunan sürətidir və konteynerlərin açılış vaxtını əhatə etmir. Bir consumer ardıcıl işləyir, hər mesaj üçün ayrıca DB tranzaksiyası açır və sinxron Kafka offset commit-i gözləyir. Bu iki şəbəkə və disk əməliyyatının hər mesajda təkrarlanması sürəti məhdudlaşdırır.
 
 Lokal Docker Desktop sınağında, 30 saniyə pəncərə və 10 saniyə gecikmə həddi ilə, 12 000 mesajın DB qeydləri arasındakı müddət 99,927 saniyə oldu. Müşahidə edilən sürət **120,1 mesaj/s** idi. Verifier 402 pəncərəni, 600 gecikmiş hadisəni və 120 qüsurlu mesajı təsdiqlədi.
+
+Tələbə ID-sinə uyğun 120 saniyəlik pəncərə və 60 saniyəlik gecikmə həddi ilə ayrıca sınaqda 2 400 mesaj 21,057 saniyə ərzində emal olundu (**113,9 mesaj/s**). Verifier 24 pəncərəni, 120 gecikmiş hadisəni və 24 qüsurlu mesajı təsdiqlədi.

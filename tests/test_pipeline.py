@@ -57,8 +57,9 @@ def test_bad_payloads(payload):
         validate(b"sensor-1", payload)
 
 
-def test_valid_payload_and_student_settings(monkeypatch):
+@pytest.mark.parametrize("student_id", ["2300", "M2300", "m2300"])
+def test_valid_payload_and_student_settings(monkeypatch, student_id):
     event = validate(b"a", b'{"event_id":"e","entity_id":"a","event_ts":30,"value":25.125}')
     assert event.value == Decimal("25.125")
-    monkeypatch.setenv("STUDENT_ID", "2300")
+    monkeypatch.setenv("STUDENT_ID", student_id)
     assert window_settings() == (120, 60)
